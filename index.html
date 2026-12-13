@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#07080a">
+<title>pixelX Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#07080a;--raise:#0d0f12;--card:#12151a;--card2:#181c22;--line:#20252d;--line2:#2c323d;--text:#e8ecf2;--mute:#8d96a5;--dim:#5a6372;--accent:#86a8ff;--accent-soft:rgba(134,168,255,.14);--danger:#ff8a8a;--ok:#7ee0b2;--warn:#ffcf7a;--ease:cubic-bezier(.22,.8,.24,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--text);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.005em;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+::-webkit-scrollbar{width:0;height:0}
+#glow{position:fixed;inset:0;pointer-events:none;background:radial-gradient(110% 60% at 50% -10%,rgba(134,168,255,.13),transparent 60%)}
+.slide{position:fixed;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(36px);transition:opacity .45s var(--ease),transform .55s var(--ease)}
+.slide.on{opacity:1;pointer-events:auto;transform:none}
+.slide.out{transform:translateX(-36px)}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding:6px 18px 40px;max-width:640px;width:100%;margin:0 auto}
+.center{align-items:center;justify-content:center;text-align:center;padding:28px}
+h1{margin:0;font-weight:800;letter-spacing:-.04em}
+.btn{height:54px;border-radius:999px;padding:0 26px;font-weight:700;font-size:15.5px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .2s var(--ease),opacity .25s,background .25s;width:100%}
+.btn:active{transform:scale(.975)}
+.btn.primary{background:var(--text);color:var(--ink)}
+.btn.ghost{border:1px solid var(--line2)}
+.btn.danger{background:rgba(255,138,138,.12);color:var(--danger);border:1px solid rgba(255,138,138,.35)}
+.btn.sm{height:44px;font-size:14.5px;width:auto;padding:0 20px}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.field{width:100%;height:56px;border-radius:16px;background:var(--card);border:1px solid var(--line);padding:0 16px;font-size:16px;font-weight:600;outline:none;transition:border-color .25s,box-shadow .25s}
+textarea.field{height:140px;padding:14px 16px;resize:none;line-height:1.5;font-weight:500}
+.field:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.field:disabled{opacity:.6}
+.field.err{border-color:var(--danger);animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.lbl{font-size:12.5px;font-weight:700;color:var(--mute);margin:16px 0 7px 4px;letter-spacing:.02em}
+
+/* gate */
+.gate h1{font-size:34px;line-height:1.15;margin-bottom:26px}
+.gate .field{max-width:320px;text-align:center;font-size:20px;letter-spacing:.2em}
+.gate .btn{max-width:320px;margin-top:14px}
+.gate .e{height:20px;margin-top:12px;color:var(--danger);font-size:14px}
+.welcome h1{font-size:44px;opacity:0;transform:translateY(14px);transition:all .9s var(--ease)}
+.welcome.on h1{opacity:1;transform:none}
+.welcome p{color:var(--mute);margin:12px 0 0}
+
+/* chrome */
+.top{display:flex;align-items:center;gap:6px;padding:10px 12px 6px;max-width:640px;width:100%;margin:0 auto}
+.ib{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;flex:none;transition:background .2s}
+.ib:active{background:var(--card2)}
+.top .t{font-size:20px;font-weight:800;letter-spacing:-.03em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.status{display:flex;flex-wrap:wrap;gap:8px;padding:2px 18px 10px;max-width:640px;width:100%;margin:0 auto}
+.pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--raise);font-size:12.5px;font-weight:600;color:var(--mute);max-width:100%}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.pill.ok{color:var(--text)}.pill.ok i{background:var(--ok);box-shadow:0 0 10px var(--ok);animation:pulse 2s infinite}
+.pill.bad{color:var(--danger);border-color:rgba(255,138,138,.35)}.pill.bad i{background:var(--danger)}
+.pill.warn i{background:var(--warn)}
+.pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes pulse{50%{opacity:.4}}
+
+/* cards */
+.hero{margin:14px 4px 22px}
+.hero h1{font-size:30px}.hero p{margin:6px 0 0;color:var(--mute)}
+.menu{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;align-items:center;gap:14px;width:100%;padding:16px;border-radius:22px;background:var(--raise);border:1px solid var(--line);text-align:left;transition:transform .2s var(--ease),background .2s,border-color .2s;opacity:0;transform:translateY(12px);animation:rise .6s var(--ease) forwards}
+.item:active{transform:scale(.985);background:var(--card2)}
+@keyframes rise{to{opacity:1;transform:none}}
+.item .ic{width:48px;height:48px;border-radius:16px;background:var(--card2);display:grid;place-items:center;color:var(--accent);flex:none}
+.item b{display:block;font-size:16.5px}.item span{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.item .go{margin-left:auto;color:var(--dim)}
+.panel{margin-top:22px;border-radius:22px;border:1px solid var(--line);background:var(--raise);padding:16px}
+.panel h3{margin:0 0 10px;font-size:14px;color:var(--mute);font-weight:700}
+.log{padding:9px 0;border-top:1px solid var(--line);font-size:13px;color:var(--mute);word-break:break-word}
+.log:first-of-type{border-top:0}.log em{font-style:normal;color:var(--danger);font-weight:700}
+.empty{color:var(--dim);font-size:14px;padding:6px 0}
+.card{border-radius:24px;border:1px solid var(--line);background:var(--raise);padding:18px;margin-bottom:14px}
+.card .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
+.card .hd b{font-size:18px;letter-spacing:-.02em}
+.tag{height:26px;padding:0 11px;border-radius:999px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;background:var(--card2);color:var(--mute)}
+.tag.ok{background:rgba(126,224,178,.12);color:var(--ok)}.tag.bad{background:rgba(255,138,138,.12);color:var(--danger)}.tag.warn{background:rgba(255,207,122,.12);color:var(--warn)}
+.use{margin-top:12px;font-size:13px;color:var(--mute);line-height:1.7;font-variant-numeric:tabular-nums}
+.use b{color:var(--text);font-weight:700}
+.row{display:flex;gap:10px;margin-top:14px}.row .btn{flex:1;width:auto;height:48px;font-size:14.5px;padding:0 12px}
+.pw{position:relative}.pw .field{padding-right:60px}.pw button{position:absolute;right:6px;top:6px;height:44px;width:48px;color:var(--mute);font-size:12px;font-weight:700}
+.note{margin:6px 4px 14px;padding:13px 15px;border-radius:16px;background:rgba(255,207,122,.08);border:1px solid rgba(255,207,122,.25);color:var(--warn);font-size:13.5px;line-height:1.5}
+
+/* users */
+.u{display:flex;align-items:center;gap:13px;width:100%;padding:14px;border-radius:20px;border:1px solid var(--line);background:var(--raise);margin-bottom:9px;text-align:left;transition:transform .2s var(--ease),background .2s}
+.u:active{transform:scale(.985);background:var(--card2)}
+.av{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#2a3350,#151a2a);border:1px solid var(--line2);display:grid;place-items:center;font-weight:800;color:var(--accent);flex:none;position:relative}
+.av i{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--dim);border:2px solid var(--raise)}
+.av.live i{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.u .n{flex:1;min-width:0}.u .n b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.u .n span{font-size:12.5px;color:var(--mute)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.kv div{padding:13px 14px;border-radius:16px;background:var(--raise);border:1px solid var(--line)}
+.kv small{display:block;font-size:11.5px;color:var(--dim);font-weight:700;margin-bottom:3px;letter-spacing:.03em}
+.kv b{font-size:15px;word-break:break-word}
+.stack{display:flex;flex-direction:column;gap:10px}
+.q{padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:var(--raise);margin-bottom:9px}
+.q p{margin:0 0 8px;font-size:15px;line-height:1.5;word-break:break-word;white-space:pre-wrap}
+.q small{color:var(--dim);font-size:12px;display:flex;gap:10px;flex-wrap:wrap}
+
+/* updates / chips */
+.opts{display:flex;flex-direction:column;gap:10px;margin-top:16px;max-height:0;opacity:0;overflow:hidden;transition:max-height .5s var(--ease),opacity .4s}
+.opts.on{max-height:240px;opacity:1}
+.opt{padding:16px;border-radius:20px;border:1px solid var(--line2);text-align:left;background:var(--raise);transition:transform .2s var(--ease),background .2s}
+.opt:active{transform:scale(.985);background:var(--card2)}
+.opt b{display:block;font-size:16px}.opt span{font-size:13px;color:var(--mute)}
+.opt.f b{color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin:6px 0 4px}
+.chip{height:46px;padding:0 20px;border-radius:999px;border:1px solid var(--line2);font-weight:700;font-size:15px;transition:all .25s var(--ease)}
+.chip.on{background:var(--text);color:var(--ink);border-color:var(--text)}
+.big{font-size:58px;font-weight:800;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
+.bigcard{text-align:center;padding:26px 18px}
+.bigcard small{display:block;margin-top:8px;color:var(--mute);font-size:14px}
+.meter{height:6px;border-radius:6px;background:var(--card2);overflow:hidden;margin-top:18px}
+.meter i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent),#d4dfff);transition:width .6s var(--ease)}
+.meter.low i{background:linear-gradient(90deg,var(--danger),#ffc2c2)}
+
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.66);opacity:0;pointer-events:none;transition:opacity .3s}
+.modal.on{opacity:1;pointer-events:auto}
+.modal>div{width:100%;max-width:360px;border-radius:26px;background:#101216;border:1px solid var(--line2);padding:24px;transform:scale(.94);transition:transform .45s var(--ease)}
+.modal.on>div{transform:none}
+.modal h3{margin:0 0 8px;font-size:20px;letter-spacing:-.03em}.modal p{margin:0 0 20px;color:var(--mute);line-height:1.55}
+.modal .row{margin-top:0}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);padding:12px 18px;border-radius:999px;background:#1b1f26;border:1px solid var(--line2);font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:all .4s var(--ease);z-index:60;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="glow"></div>
+
+<section class="slide center gate on" id="gate">
+  <h1>Enter admin password<br>my lord</h1>
+  <input class="field" id="pw" type="password" autocomplete="off" placeholder="Password">
+  <div class="e" id="gateErr"></div>
+  <button class="btn primary" id="gateGo">Enter</button>
+</section>
+
+<section class="slide center welcome" id="welcome">
+  <h1>Welcome my lord</h1>
+  <p>Loading your control room</p>
+</section>
+
+<section class="slide" id="main">
+  <div class="top">
+    <button class="ib" id="back" style="visibility:hidden" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="t" id="title">pixelX Control</div>
+  </div>
+  <div class="status" id="status"></div>
+  <div style="flex:1;min-height:0;position:relative" id="pages"></div>
+</section>
+
+<div class="modal" id="modal"><div><h3 id="mT"></h3><p id="mP"></p><div class="row"><button class="btn ghost" id="mNo">Cancel</button><button class="btn danger" id="mYes">Confirm</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import { initializeFirestore, doc, collection, onSnapshot, setDoc, updateDoc, addDoc, query, where, orderBy, limit }
+  from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+const ADMIN_PASSWORD = "fvgX";
+const firebaseConfig = {
+  apiKey: "AIzaSyCRPMpuDaxIJOyW4tgD1n0MW3TJrr9IlTQ",
+  authDomain: "app-dev-69.firebaseapp.com",
+  projectId: "app-dev-69",
+  storageBucket: "app-dev-69.firebasestorage.app",
+  messagingSenderId: "506256645087",
+  appId: "1:506256645087:web:959c3537bc3746e864826a"
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const [a, v] of Object.entries(p)) { if (v == null || v === false) continue; if (a === "class") e.className = v; else if (a === "html") e.innerHTML = v; else if (a.startsWith("on")) e.addEventListener(a.slice(2), v); else e.setAttribute(a, v === true ? "" : v); } k.flat().forEach(c => c != null && c !== false && e.append(c.nodeType ? c : document.createTextNode(c))); return e; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ICON = {
+  key: '<path d="M14.5 9.5a4 4 0 1 1-1.2-2.8L21 14.5V18h-3v-2h-2v-2h-2.2z"/><circle cx="9.5" cy="9.5" r="1"/>',
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c1.9.7 3 2.3 3.4 4.6"/>',
+  send: '<path d="M21 4L10.5 14.5M21 4l-6.5 17-4-6.5L4 10.5z"/>',
+  pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
+  coin: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.3c-.5-.9-1.5-1.3-2.8-1.3-1.6 0-2.7.8-2.7 2 0 3 5.6 1.4 5.6 4.3 0 1.2-1.2 2-2.9 2-1.4 0-2.5-.5-3-1.5M12 6.5V8m0 8v1.5"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>'
+};
+const svg = n => `<svg class="i" viewBox="0 0 24 24">${ICON[n]}</svg>`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const today = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const nf = n => Number(n || 0).toLocaleString();
+const ms = t => (t && typeof t.toMillis === "function") ? t.toMillis() : (typeof t === "number" ? t : 0);
+const dur = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + "h " : "") + (h || m ? m + "m " : "") + x + "s"; };
+const ago = t => { if (!t) return "never"; const s = (Date.now() - t) / 1000; if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago"; return new Date(t).toLocaleDateString(); };
+const clock = t => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/* ---------- toast + confirm ---------- */
+let tt; const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2400); };
+function confirmBox(title, text, yes) {
+  $("#mT").textContent = title; $("#mP").textContent = text; const m = $("#modal"); m.classList.add("on");
+  const done = () => m.classList.remove("on");
+  $("#mNo").onclick = done; $("#mYes").onclick = () => { done(); yes(); };
+}
+
+/* ---------- database ---------- */
+const app = initializeApp(firebaseConfig);
+const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+const S = { api: {}, app: {}, credits: {}, users: [], logs: [], updates: [], dbOk: false, dbErr: "", loaded: { api: false, app: false, credits: false, users: false } };
+const dbError = e => { S.dbOk = false; S.dbErr = (e && e.message) || "Unknown error"; paintStatus(); };
+const dbGood = key => { S.dbOk = true; S.dbErr = ""; S.loaded[key] = true; };
+
+function startData() {
+  onSnapshot(doc(db, "settings", "api"), s => { S.api = s.exists() ? s.data() : {}; dbGood("api"); paintApi(); paintHome(); paintStatus(); }, dbError);
+  onSnapshot(doc(db, "settings", "app"), s => { S.app = s.exists() ? s.data() : {}; dbGood("app"); paintTraffic(); paintHome(); }, dbError);
+  onSnapshot(doc(db, "settings", "credits"), s => { S.credits = s.exists() ? s.data() : {}; dbGood("credits"); paintCredits(); paintHome(); }, dbError);
+  onSnapshot(collection(db, "users"), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); dbGood("users"); paintUsers(); paintUser(); paintTraffic(); paintHome(); paintStatus(); }, dbError);
+  onSnapshot(query(collection(db, "logs"), orderBy("createdAt", "desc"), limit(8)), s => { S.logs = s.docs.map(d => ({ id: d.id, ...d.data() })); paintHome(); paintStatus(); }, dbError);
+  onSnapshot(query(collection(db, "updates"), orderBy("createdAt", "desc"), limit(5)), s => { S.updates = s.docs.map(d => ({ id: d.id, ...d.data() })); paintUpdates(); }, dbError);
+  setInterval(() => { paintStatus(); paintTraffic(); paintUsers(); paintUser(); paintHome(); }, 1000);
+}
+const isLive = u => !!u.online && ms(u.lastSeen) && (Date.now() - ms(u.lastSeen)) < 65000;
+const liveUsers = () => S.users.filter(isLive);
+const usedToday = () => (S.credits.day === today() ? S.credits.used || 0 : 0);
+const remaining = () => (S.credits.limit || 0) - usedToday();
+const modelState = p => !S.api[p + "Key"] ? "nokey" : S.api[p + "Paused"] ? "paused" : "active";
+
+/* ---------- status strip ---------- */
+function paintStatus() {
+  const box = $("#status"); if (!box.isConnected) return;
+  const live = liveUsers().length;
+  const recent = S.logs.filter(l => Date.now() - (l.createdAt || 0) < 3600000);
+  const parts = [];
+  parts.push(S.dbErr ? `<div class="pill bad"><i></i><span>Database error: ${esc(S.dbErr)}</span></div>`
+    : S.dbOk ? `<div class="pill ok"><i></i><span>Database connected</span></div>`
+    : `<div class="pill warn"><i></i><span>Connecting to database</span></div>`);
+  parts.push(live ? `<div class="pill ok"><i></i><span>App connected: ${live} live</span></div>` : `<div class="pill"><i></i><span>App not connected: nobody online</span></div>`);
+  if (recent.length) parts.push(`<div class="pill bad"><i></i><span>${recent.length} app error${recent.length > 1 ? "s" : ""} in the last hour: ${esc(recent[0].message)}</span></div>`);
+  const html = parts.join("");
+  if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+}
+
+/* ---------- navigation ---------- */
+const pages = {}; const stack = ["home"]; let busyNav = false;
+const TITLES = { home: "pixelX Control", api: "API", users: "Users", user: "User", queries: "Queries", updates: "Send updates", traffic: "Traffic", credits: "Credits" };
+function mountPage(name, node) { const p = el("div", { class: "slide", id: "pg-" + name, style: "position:absolute" }, el("div", { class: "scroll" }, node)); $("#pages").append(p); pages[name] = p; }
+function go(name, push = true) {
+  const cur = stack[stack.length - 1];
+  if (push) stack.push(name);
+  pages[cur].classList.remove("on"); pages[cur].classList.add("out");
+  const n = pages[name]; n.classList.remove("out"); n.classList.add("on");
+  setHeader(name);
+}
+function goBack() {
+  if (stack.length < 2) return;
+  const cur = stack.pop(), prev = stack[stack.length - 1];
+  pages[cur].classList.remove("on"); pages[cur].classList.remove("out");
+  pages[prev].classList.remove("out"); pages[prev].classList.add("on");
+  setHeader(prev);
+}
+function setHeader(name) { $("#title").textContent = name === "user" ? (selUser() ? selUser().name : "User") : TITLES[name]; $("#back").style.visibility = name === "home" ? "hidden" : "visible"; }
+$("#back").onclick = goBack;
+window.addEventListener("popstate", () => { if (stack.length > 1) goBack(); });
+
+/* ---------- home ---------- */
+const homeNode = el("div", {});
+function buildHome() {
+  homeNode.append(el("div", { class: "hero" }, el("h1", {}, "Control room"), el("p", {}, "Everything here updates live.")));
+  const menu = el("div", { class: "menu", id: "menu" });
+  [["api", "key", "API section"], ["users", "users", "User information"], ["updates", "send", "Send updates"], ["traffic", "pulse", "Traffic management"], ["credits", "coin", "Credit management"]]
+    .forEach(([k, ic, t], i) => menu.append(el("button", { class: "item", style: `animation-delay:${i * 70}ms`, onclick: () => { history.pushState({}, ""); go(k); } },
+      el("div", { class: "ic", html: svg(ic) }), el("div", {}, el("b", {}, t), el("span", { id: "sub-" + k }, "")), el("div", { class: "go", html: svg("chev") }))));
+  homeNode.append(menu, el("div", { class: "panel" }, el("h3", {}, "Recent app errors"), el("div", { id: "errList" })));
+}
+function paintHome() {
+  const set = (id, t) => { const e = $("#" + id); if (e && e.textContent !== t) e.textContent = t; };
+  const st = p => ({ active: "active", paused: "paused", nokey: "no key" }[modelState(p)]);
+  set("sub-api", `Mistral ${st("mistral")}, Cerebras ${st("cerebras")}`);
+  set("sub-users", `${S.users.length} registered, ${liveUsers().length} live`);
+  set("sub-updates", S.updates[0] ? "Last sent " + ago(S.updates[0].createdAt) : "Nothing sent yet");
+  const r = (S.app.restrictedUntil || 0) > Date.now();
+  set("sub-traffic", `${liveUsers().length} online${r ? ", app restricted" : ""}`);
+  set("sub-credits", S.credits.limit == null ? "Not set. Users see under management" : `${nf(remaining())} remaining today`);
+  const list = $("#errList"); if (!list) return;
+  const html = S.logs.length ? S.logs.map(l => `<div class="log"><em>${esc(l.level || "error")}</em> ${esc(l.message)}<br><small>${clock(l.createdAt)}${l.uid ? " · " + esc(l.uid) : ""}</small></div>`).join("") : `<div class="empty">No errors reported. All quiet.</div>`;
+  if (list.dataset.h !== html) { list.dataset.h = html; list.innerHTML = html; }
+}
+
+/* ---------- 1. API ---------- */
+const apiNode = el("div", {});
+const apiUI = {};
+function buildApi() {
+  apiNode.append(el("div", { class: "note", id: "bothOff", style: "display:none" }, "Both models are off. Users now see: The app is currently under management."));
+  [["mistral", "Mistral", "mistral-small-latest"], ["cerebras", "Cerebras", "gpt-oss-120b"]].forEach(([p, name, defModel]) => {
+    const key = el("input", { class: "field", type: "password", autocomplete: "off", placeholder: name + " API key" });
+    const model = el("input", { class: "field", type: "text", autocomplete: "off", placeholder: defModel });
+    const eye = el("button", { type: "button", onclick: () => { key.type = key.type === "password" ? "text" : "password"; eye.textContent = key.type === "password" ? "Show" : "Hide"; } }, "Show");
+    const tag = el("span", { class: "tag" }, "");
+    const use = el("div", { class: "use" });
+    const save = el("button", { class: "btn primary", onclick: () => saveApi(p) }, "Save API");
+    const edit = el("button", { class: "btn ghost", onclick: () => { apiUI[p].locked = false; key.disabled = false; model.disabled = false; key.type = "text"; eye.textContent = "Hide"; key.focus(); paintApi(); } }, "Edit API");
+    const pause = el("button", { class: "btn ghost", onclick: () => togglePause(p) }, "Pause");
+    apiUI[p] = { key, model, tag, use, save, edit, pause, locked: false, init: false, name, defModel };
+    apiNode.append(el("div", { class: "card" },
+      el("div", { class: "hd" }, el("b", {}, name), tag),
+      el("p", { class: "lbl" }, "API key"), el("div", { class: "pw" }, key, eye),
+      el("p", { class: "lbl" }, "Model name"), model,
+      use,
+      el("div", { class: "row" }, save, edit),
+      el("div", { class: "row" }, pause)));
+  });
+}
+function paintApi() {
+  const day = S.api.usageDay === today();
+  let off = 0;
+  for (const p of ["mistral", "cerebras"]) {
+    const u = apiUI[p]; if (!u) continue;
+    const saved = S.api[p + "Key"] || "";
+    if (!u.init && S.loaded.api) {
+      u.init = true; u.model.value = S.api[p + "Model"] || ""; 
+      if (saved) { u.key.value = saved; u.key.disabled = true; u.model.disabled = true; u.locked = true; }
+    }
+    if (u.locked && u.key.value !== saved) u.key.value = saved; // keep in sync with live changes
+    const st = modelState(p); if (st !== "active") off++;
+    u.tag.className = "tag " + (st === "active" ? "ok" : st === "paused" ? "warn" : "bad");
+    u.tag.textContent = st === "active" ? "Active" : st === "paused" ? "Paused" : "No key";
+    u.pause.textContent = S.api[p + "Paused"] ? "Play this model" : "Pause this model";
+    u.save.disabled = u.locked; u.edit.disabled = !u.locked;
+    const dr = day ? S.api[p + "DayReq"] || 0 : 0, dt = day ? S.api[p + "DayTok"] || 0 : 0;
+    u.use.innerHTML = `Used today: <b>${nf(dr)}</b> requests, <b>${nf(dt)}</b> tokens<br>Used in total: <b>${nf(S.api[p + "Req"])}</b> requests, <b>${nf(S.api[p + "Tok"])}</b> tokens`;
+  }
+  const n = $("#bothOff"); if (n) n.style.display = off === 2 ? "block" : "none";
+}
+async function saveApi(p) {
+  const u = apiUI[p], k = u.key.value.trim();
+  if (k.length < 8) { u.key.classList.remove("err"); void u.key.offsetWidth; u.key.classList.add("err"); return toast("Enter the " + u.name + " API key"); }
+  try {
+    await setDoc(doc(db, "settings", "api"), { [p + "Key"]: k, [p + "Model"]: u.model.value.trim() || u.defModel }, { merge: true });
+    u.model.value = u.model.value.trim() || u.defModel;
+    u.locked = true; u.key.disabled = true; u.model.disabled = true; u.key.type = "password"; paintApi(); toast(u.name + " saved. The app uses it now.");
+  } catch (e) { toast("Save failed: " + e.message); }
+}
+async function togglePause(p) {
+  try { await setDoc(doc(db, "settings", "api"), { [p + "Paused"]: !S.api[p + "Paused"] }, { merge: true }); toast(apiUI[p].name + (S.api[p + "Paused"] ? " resumed" : " paused")); }
+  catch (e) { toast("Failed: " + e.message); }
+}
+
+/* ---------- 2. Users ---------- */
+let selId = null, qUnsub = null, qList = [];
+const selUser = () => S.users.find(u => u.id === selId);
+const usersNode = el("div", {}); const userNode = el("div", {}); const queriesNode = el("div", {});
+function paintUsers() {
+  if (!usersNode.isConnected) return;
+  const list = [...S.users].sort((a, b) => (isLive(b) - isLive(a)) || String(a.name).localeCompare(String(b.name)));
+  const html = `<div class="hero" style="margin-top:6px"><h1 style="font-size:26px">${S.users.length} users</h1><p>${liveUsers().length} live now</p></div>` + (list.length ? "" : `<div class="empty">Nobody has registered yet.</div>`);
+  if (usersNode.dataset.h !== html + list.map(u => u.id + isLive(u) + u.banned + u.name).join()) {
+    usersNode.dataset.h = html + list.map(u => u.id + isLive(u) + u.banned + u.name).join();
+    usersNode.innerHTML = html;
+    list.forEach(u => usersNode.append(el("button", { class: "u", onclick: () => { selId = u.id; history.pushState({}, ""); paintUser(true); go("user"); } },
+      el("div", { class: "av" + (isLive(u) ? " live" : ""), html: `${esc((u.name || "?")[0].toUpperCase())}<i></i>` }),
+      el("div", { class: "n" }, el("b", {}, u.name || "Unnamed"), el("span", {}, (isLive(u) ? "Live now" : "Last seen " + ago(ms(u.lastSeen))) + " · " + u.id)),
+      u.banned ? el("span", { class: "tag bad" }, "Banned") : null)));
+  }
+}
+function paintUser(force) {
+  const u = selUser(); if (!u || !userNode.isConnected) return;
+  const sig = JSON.stringify([u, isLive(u)]);
+  if (!force && userNode.dataset.h === sig) return; userNode.dataset.h = sig;
+  userNode.innerHTML = "";
+  userNode.append(el("div", { class: "hero", style: "margin-top:6px" }, el("h1", { style: "font-size:28px" }, u.name || "Unnamed"), el("p", {}, isLive(u) ? "Live now" : "Last seen " + ago(ms(u.lastSeen)))),
+    el("div", { class: "kv", html: [["Mobile number", u.phone || u.id], ["Age", u.age ?? "-"], ["Registered", u.createdAt ? clock(u.createdAt) : "-"], ["Time in app", dur(u.totalSeconds || 0)], ["SIM check", u.simVerified ? "Verified" : "Number hidden by carrier"], ["Status", u.banned ? "Banned" : "Active"]].map(([a, b]) => `<div><small>${a}</small><b>${esc(b)}</b></div>`).join("") }),
+    el("div", { class: "stack" },
+      el("button", { class: "btn primary", onclick: () => { openQueries(u); } }, "Show their queries"),
+      el("button", { class: "btn " + (u.banned ? "ghost" : "danger"), onclick: () => banToggle(u) }, u.banned ? "Unban this user" : "Ban this user")));
+  if (stack[stack.length - 1] === "user") setHeader("user");
+}
+function banToggle(u) {
+  const act = async () => { try { await updateDoc(doc(db, "users", u.id), { banned: !u.banned }); toast(u.banned ? "User unbanned" : "User banned. The app locks for them now."); } catch (e) { toast("Failed: " + e.message); } };
+  if (u.banned) act(); else confirmBox("Ban " + (u.name || "this user") + "?", "They will be locked out of the app immediately. Their record stays saved.", act);
+}
+function openQueries(u) {
+  queriesNode.innerHTML = `<div class="hero" style="margin-top:6px"><h1 style="font-size:26px">${esc(u.name || "User")}'s queries</h1><p>Prompts they sent</p></div><div id="qList"></div>`;
+  history.pushState({}, ""); go("queries");
+  if (qUnsub) qUnsub();
+  qUnsub = onSnapshot(query(collection(db, "prompts"), where("uid", "==", u.id)), s => {
+    qList = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const box = $("#qList"); if (!box) return;
+    box.innerHTML = qList.length ? "" : `<div class="empty">No queries yet.</div>`;
+    qList.forEach(q => box.append(el("div", { class: "q" }, el("p", {}, q.text), el("small", {}, el("span", {}, clock(q.createdAt)), el("span", {}, "Mode: " + (q.kind || "auto")), el("span", {}, "Result: " + (q.result || "-")), q.provider ? el("span", {}, q.provider) : null))));
+  }, dbError);
+}
+
+/* ---------- 3. Updates ---------- */
+const updatesNode = el("div", {});
+function buildUpdates() {
+  const ta = el("textarea", { class: "field", id: "updText", placeholder: "Write the message to send to every user" });
+  const opts = el("div", { class: "opts", id: "updOpts" },
+    el("button", { class: "opt", onclick: () => sendUpdate(false) }, el("b", {}, "Information"), el("span", {}, "A pop up with an X so users can close it.")),
+    el("button", { class: "opt f", onclick: () => sendUpdate(true) }, el("b", {}, "Force information"), el("span", {}, "A pop up with only an Exit app button."))); 
+  ta.addEventListener("input", () => opts.classList.toggle("on", ta.value.trim().length > 0));
+  updatesNode.append(el("div", { class: "hero", style: "margin-top:6px" }, el("h1", { style: "font-size:26px" }, "Message your users"), el("p", {}, "Type it, then choose how it appears.")), ta, opts, el("div", { class: "panel" }, el("h3", {}, "Recently sent"), el("div", { id: "updList" })));
+}
+async function sendUpdate(force) {
+  const ta = $("#updText"), msg = ta.value.trim(); if (!msg) return;
+  try { await addDoc(collection(db, "updates"), { message: msg, force, createdAt: Date.now() }); ta.value = ""; $("#updOpts").classList.remove("on"); toast(force ? "Sent as Force information" : "Sent as Information"); }
+  catch (e) { toast("Send failed: " + e.message); }
+}
+function paintUpdates() {
+  const box = $("#updList"); if (!box) return;
+  box.innerHTML = S.updates.length ? S.updates.map(u => `<div class="log">${esc(u.message)}<br><small>${u.force ? "Force information" : "Information"} · ${clock(u.createdAt)}</small></div>`).join("") : `<div class="empty">Nothing sent yet.</div>`;
+}
+
+/* ---------- 4. Traffic ---------- */
+const trafficNode = el("div", {});
+function buildTraffic() {
+  const mins = el("input", { class: "field", id: "mins", type: "number", inputmode: "numeric", min: "1", placeholder: "Minutes" });
+  trafficNode.append(el("div", { class: "card bigcard" }, el("div", { class: "big", id: "onlineN" }, "0"), el("small", {}, "people online right now")),
+    el("div", { class: "card" }, el("div", { class: "hd" }, el("b", {}, "Online for how long")), el("div", { id: "onList", style: "margin-top:8px" })),
+    el("div", { class: "card" }, el("div", { class: "hd" }, el("b", {}, "Restrict the app"), el("span", { class: "tag", id: "resTag" }, "Open")),
+      el("p", { class: "lbl" }, "Restrict app for (minutes)"), mins,
+      el("div", { class: "row" }, el("button", { class: "btn primary", onclick: restrict }, "Confirm"), el("button", { class: "btn ghost", id: "lift", onclick: lift }, "Lift restriction")),
+      el("div", { class: "use", id: "resInfo" })));
+}
+async function restrict() {
+  const inp = $("#mins"), n = Math.round(Number(inp.value));
+  if (!(n >= 1 && n <= 1440)) { inp.classList.remove("err"); void inp.offsetWidth; inp.classList.add("err"); return toast("Enter 1 to 1440 minutes"); }
+  try { await setDoc(doc(db, "settings", "app"), { restrictedUntil: Date.now() + n * 60000 }, { merge: true }); inp.value = ""; toast("App restricted for " + n + " min"); } catch (e) { toast("Failed: " + e.message); }
+}
+async function lift() { try { await setDoc(doc(db, "settings", "app"), { restrictedUntil: 0 }, { merge: true }); toast("Restriction lifted"); } catch (e) { toast("Failed: " + e.message); } }
+function paintTraffic() {
+  const n = $("#onlineN"); if (!n || !trafficNode.isConnected) return;
+  const live = liveUsers().sort((a, b) => ms(a.onlineSince) - ms(b.onlineSince));
+  n.textContent = live.length;
+  const html = live.length ? live.map(u => `<div class="log" style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--text);font-weight:600">${esc(u.name || u.id)}</span><span>${dur((Date.now() - (ms(u.onlineSince) || Date.now())) / 1000)}</span></div>`).join("") : `<div class="empty">Nobody is online.</div>`;
+  const l = $("#onList"); if (l.dataset.h !== html) { l.dataset.h = html; l.innerHTML = html; }
+  const left = (S.app.restrictedUntil || 0) - Date.now(), on = left > 0;
+  const tag = $("#resTag"); tag.textContent = on ? "Restricted" : "Open"; tag.className = "tag " + (on ? "bad" : "ok");
+  $("#resInfo").innerHTML = on ? `The app is locked for everyone. <b>${dur(left / 1000)}</b> left.` : "The app is open for everyone.";
+  $("#lift").disabled = !on;
+}
+
+/* ---------- 5. Credits ---------- */
+const creditsNode = el("div", {}); let pick = null;
+function buildCredits() {
+  const chips = el("div", { class: "chips", id: "cChips" });
+  [1000, 2000, 3000, 4000, 5000].forEach(v => chips.append(el("button", { class: "chip", onclick: () => { pick = v; $("#cInput").value = v; paintPick(); } }, nf(v))));
+  const inp = el("input", { class: "field", id: "cInput", type: "number", inputmode: "numeric", min: "0", placeholder: "Type your credit" });
+  inp.addEventListener("input", () => { pick = Number(inp.value) || null; paintPick(); });
+  creditsNode.append(el("div", { class: "card bigcard" }, el("small", { style: "margin:0 0 10px" }, "Remaining credit"), el("div", { class: "big", id: "remN" }, "-"), el("small", { id: "remSub" }, ""), el("div", { class: "meter", id: "meter" }, el("i"))),
+    el("div", { class: "card" }, el("div", { class: "hd" }, el("b", {}, "Today's credits")), el("p", { class: "lbl" }, "Choose or type an amount"), chips, el("div", { style: "height:8px" }), inp,
+      el("div", { class: "row" }, el("button", { class: "btn primary", onclick: saveCredits }, "Save credit"), el("button", { class: "btn ghost", onclick: resetUsed }, "Reset used")),
+      el("div", { class: "use" }, "Costs: chat 1, image 8, video 20. When the used credit reaches the limit, the app goes under management (over use).")));
+}
+function paintPick() { [...$("#cChips").children].forEach(c => c.classList.toggle("on", Number(c.textContent.replace(/,/g, "")) === pick)); }
+function paintCredits() {
+  const r = $("#remN"); if (!r) return;
+  const lim = S.credits.limit, used = usedToday();
+  r.textContent = lim == null ? "Not set" : nf(Math.max(0, lim - used));
+  $("#remSub").textContent = lim == null ? "Users see under management until you save a credit." : `${nf(used)} used of ${nf(lim)} today`;
+  const m = $("#meter"), pct = lim ? Math.min(100, used / lim * 100) : 100;
+  m.firstChild.style.width = (100 - pct) + "%"; m.classList.toggle("low", lim != null && (lim - used) <= lim * 0.15);
+}
+async function saveCredits() {
+  const v = Math.round(Number($("#cInput").value));
+  if (!(v >= 0) || !$("#cInput").value) { $("#cInput").classList.remove("err"); void $("#cInput").offsetWidth; $("#cInput").classList.add("err"); return toast("Choose or type a credit amount"); }
+  try { await setDoc(doc(db, "settings", "credits"), { limit: v, day: today(), used: usedToday() }, { merge: true }); toast("Saved. " + nf(v) + " credits for today"); } catch (e) { toast("Failed: " + e.message); }
+}
+async function resetUsed() { try { await setDoc(doc(db, "settings", "credits"), { used: 0, day: today() }, { merge: true }); toast("Used credit reset to 0"); } catch (e) { toast("Failed: " + e.message); } }
+
+/* ---------- boot ---------- */
+function boot() {
+  buildHome(); buildApi(); buildUpdates(); buildTraffic(); buildCredits();
+  mountPage("home", homeNode); mountPage("api", apiNode); mountPage("users", usersNode); mountPage("user", userNode); mountPage("queries", queriesNode);
+  mountPage("updates", updatesNode); mountPage("traffic", trafficNode); mountPage("credits", creditsNode);
+  pages.home.classList.add("on");
+  startData(); paintStatus(); paintHome(); paintApi(); paintCredits(); paintUpdates(); paintTraffic();
+}
+let booted = false;
+async function enter() {
+  const v = $("#pw").value;
+  if (v !== ADMIN_PASSWORD) { const f = $("#pw"); f.classList.remove("err"); void f.offsetWidth; f.classList.add("err"); $("#gateErr").textContent = "Wrong password."; return; }
+  $("#gateErr").textContent = ""; $("#pw").value = "";
+  $("#gate").classList.remove("on"); $("#gate").classList.add("out");
+  $("#welcome").classList.add("on");
+  if (!booted) { booted = true; boot(); }
+  await sleep(1900);
+  $("#welcome").classList.remove("on"); $("#welcome").classList.add("out");
+  $("#main").classList.add("on");
+}
+$("#gateGo").onclick = enter;
+$("#pw").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
+$("#pw").addEventListener("input", () => { $("#gateErr").textContent = ""; });
+</script>
+</body>
+</html>
