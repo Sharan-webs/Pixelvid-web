@@ -204,7 +204,7 @@ function confirmBox(title, text, yes) {
 /* ---------- database ---------- */
 const app = initializeApp(firebaseConfig);
 const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-const S = { api: {}, app: {}, credits: {}, users: [], logs: [], updates: [], dbOk: false, dbErr: "", loaded: { api: false, app: false, credits: false, users: false } };
+const S = { api: {}, app: {}, credits: {}, users: [], presence: [], logs: [], updates: [], dbOk: false, dbErr: "", loaded: { api: false, app: false, credits: false, users: false } };
 const dbError = e => { S.dbOk = false; S.dbErr = (e && e.message) || "Unknown error"; paintStatus(); };
 const dbGood = key => { S.dbOk = true; S.dbErr = ""; S.loaded[key] = true; };
 
@@ -213,20 +213,27 @@ function startData() {
   onSnapshot(doc(db, "settings", "app"), s => { S.app = s.exists() ? s.data() : {}; dbGood("app"); paintTraffic(); paintHome(); }, dbError);
   onSnapshot(doc(db, "settings", "credits"), s => { S.credits = s.exists() ? s.data() : {}; dbGood("credits"); paintCredits(); paintHome(); }, dbError);
   onSnapshot(collection(db, "users"), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); dbGood("users"); paintUsers(); paintUser(); paintTraffic(); paintHome(); paintStatus(); }, dbError);
+  // Devices that have the app open, even before login. If the Firebase rules for "presence"
+  // are not published yet this fails quietly and only the logged in users are counted.
+  onSnapshot(query(collection(db, "presence"), orderBy("lastSeen", "desc"), limit(300)), s => { S.presence = s.docs.map(d => ({ id: d.id, ...d.data() })); paintTraffic(); paintHome(); paintStatus(); }, () => { S.presence = []; });
   onSnapshot(query(collection(db, "logs"), orderBy("createdAt", "desc"), limit(8)), s => { S.logs = s.docs.map(d => ({ id: d.id, ...d.data() })); paintHome(); paintStatus(); }, dbError);
   onSnapshot(query(collection(db, "updates"), orderBy("createdAt", "desc"), limit(5)), s => { S.updates = s.docs.map(d => ({ id: d.id, ...d.data() })); paintUpdates(); }, dbError);
   setInterval(() => { paintStatus(); paintTraffic(); paintUsers(); paintUser(); paintHome(); }, 1000);
 }
 const isLive = u => !!u.online && ms(u.lastSeen) && (Date.now() - ms(u.lastSeen)) < 65000;
 const liveUsers = () => S.users.filter(isLive);
+// Devices with the app open that have not logged in (no phone number yet).
+const liveGuests = () => S.presence.filter(p => isLive(p) && !p.phone);
+const liveCount = () => liveUsers().length + liveGuests().length;
 const usedToday = () => (S.credits.day === today() ? S.credits.used || 0 : 0);
+const hasLimit = () => !!S.credits.limit;
 const remaining = () => (S.credits.limit || 0) - usedToday();
 const modelState = p => !S.api[p + "Key"] ? "nokey" : S.api[p + "Paused"] ? "paused" : "active";
 
 /* ---------- status strip ---------- */
 function paintStatus() {
   const box = $("#status"); if (!box.isConnected) return;
-  const live = liveUsers().length;
+  const live = liveCount();
   const recent = S.logs.filter(l => Date.now() - (l.createdAt || 0) < 3600000);
   const parts = [];
   parts.push(S.dbErr ? `<div class="pill bad"><i></i><span>Database error: ${esc(S.dbErr)}</span></div>`
@@ -273,73 +280,80 @@ function buildHome() {
 function paintHome() {
   const set = (id, t) => { const e = $("#" + id); if (e && e.textContent !== t) e.textContent = t; };
   const st = p => ({ active: "active", paused: "paused", nokey: "no key" }[modelState(p)]);
-  set("sub-api", `Mistral ${st("mistral")}, Cerebras ${st("cerebras")}`);
-  set("sub-users", `${S.users.length} registered, ${liveUsers().length} live`);
+  set("sub-api", `Gemini ${st("gemini")}`);
+  set("sub-users", `${S.users.length} registered, ${liveCount()} live`);
   set("sub-updates", S.updates[0] ? "Last sent " + ago(S.updates[0].createdAt) : "Nothing sent yet");
   const r = (S.app.restrictedUntil || 0) > Date.now();
-  set("sub-traffic", `${liveUsers().length} online${r ? ", app restricted" : ""}`);
-  set("sub-credits", S.credits.limit == null ? "Not set. Users see under management" : `${nf(remaining())} remaining today`);
+  set("sub-traffic", `${liveCount()} online${r ? ", app restricted" : ""}`);
+  set("sub-credits", hasLimit() ? `${nf(Math.max(0, remaining()))} remaining today` : "No limit set. Unlimited");
   const list = $("#errList"); if (!list) return;
   const html = S.logs.length ? S.logs.map(l => `<div class="log"><em>${esc(l.level || "error")}</em> ${esc(l.message)}<br><small>${clock(l.createdAt)}${l.uid ? " · " + esc(l.uid) : ""}</small></div>`).join("") : `<div class="empty">No errors reported. All quiet.</div>`;
   if (list.dataset.h !== html) { list.dataset.h = html; list.innerHTML = html; }
 }
 
-/* ---------- 1. API ---------- */
+/* ---------- 1. API (Gemini only) ---------- */
 const apiNode = el("div", {});
 const apiUI = {};
+const GEMINI = {
+  name: "Gemini",
+  fields: ["geminiModel", "geminiModel2", "geminiModel3"],
+  labels: ["Main model", "Backup model 1", "Backup model 2"],
+  defs: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"]
+};
 function buildApi() {
-  apiNode.append(el("div", { class: "note", id: "bothOff", style: "display:none" }, "Both models are off. Users now see: The app is currently under management."));
-  [["mistral", "Mistral", "mistral-small-latest"], ["cerebras", "Cerebras", "gpt-oss-120b"]].forEach(([p, name, defModel]) => {
-    const key = el("input", { class: "field", type: "password", autocomplete: "off", placeholder: name + " API key" });
-    const model = el("input", { class: "field", type: "text", autocomplete: "off", placeholder: defModel });
-    const eye = el("button", { type: "button", onclick: () => { key.type = key.type === "password" ? "text" : "password"; eye.textContent = key.type === "password" ? "Show" : "Hide"; } }, "Show");
-    const tag = el("span", { class: "tag" }, "");
-    const use = el("div", { class: "use" });
-    const save = el("button", { class: "btn primary", onclick: () => saveApi(p) }, "Save API");
-    const edit = el("button", { class: "btn ghost", onclick: () => { apiUI[p].locked = false; key.disabled = false; model.disabled = false; key.type = "text"; eye.textContent = "Hide"; key.focus(); paintApi(); } }, "Edit API");
-    const pause = el("button", { class: "btn ghost", onclick: () => togglePause(p) }, "Pause");
-    apiUI[p] = { key, model, tag, use, save, edit, pause, locked: false, init: false, name, defModel };
-    apiNode.append(el("div", { class: "card" },
-      el("div", { class: "hd" }, el("b", {}, name), tag),
-      el("p", { class: "lbl" }, "API key"), el("div", { class: "pw" }, key, eye),
-      el("p", { class: "lbl" }, "Model name"), model,
-      use,
-      el("div", { class: "row" }, save, edit),
-      el("div", { class: "row" }, pause)));
-  });
+  apiNode.append(el("div", { class: "note", id: "bothOff", style: "display:none" }, "Gemini is off. Users now see: The app is currently under management."));
+  const key = el("input", { class: "field", type: "password", autocomplete: "off", placeholder: "Gemini API key" });
+  const models = GEMINI.defs.map(d => el("input", { class: "field", type: "text", autocomplete: "off", placeholder: d }));
+  const eye = el("button", { type: "button", onclick: () => { key.type = key.type === "password" ? "text" : "password"; eye.textContent = key.type === "password" ? "Show" : "Hide"; } }, "Show");
+  const tag = el("span", { class: "tag" }, "");
+  const use = el("div", { class: "use" });
+  const save = el("button", { class: "btn primary", onclick: () => saveApi() }, "Save API");
+  const edit = el("button", { class: "btn ghost", onclick: () => { const u = apiUI.gemini; u.locked = false; key.disabled = false; models.forEach(m => m.disabled = false); key.type = "text"; eye.textContent = "Hide"; key.focus(); paintApi(); } }, "Edit API");
+  const pause = el("button", { class: "btn ghost", onclick: () => togglePause("gemini") }, "Pause");
+  apiUI.gemini = { key, models, tag, use, save, edit, pause, locked: false, init: false };
+  const modelFields = [];
+  models.forEach((m, i) => modelFields.push(el("p", { class: "lbl" }, GEMINI.labels[i]), m));
+  apiNode.append(el("div", { class: "card" },
+    el("div", { class: "hd" }, el("b", {}, "Gemini"), tag),
+    el("p", { class: "lbl" }, "API key"), el("div", { class: "pw" }, key, eye),
+    ...modelFields,
+    el("div", { class: "use" }, "Gemini counts its free limit per model. When the main model runs out, the app moves to the backups automatically."),
+    use,
+    el("div", { class: "row" }, save, edit),
+    el("div", { class: "row" }, pause)));
 }
 function paintApi() {
+  const u = apiUI.gemini; if (!u) return;
   const day = S.api.usageDay === today();
-  let off = 0;
-  for (const p of ["mistral", "cerebras"]) {
-    const u = apiUI[p]; if (!u) continue;
-    const saved = S.api[p + "Key"] || "";
-    if (!u.init && S.loaded.api) {
-      u.init = true; u.model.value = S.api[p + "Model"] || ""; 
-      if (saved) { u.key.value = saved; u.key.disabled = true; u.model.disabled = true; u.locked = true; }
-    }
-    if (u.locked && u.key.value !== saved) u.key.value = saved; // keep in sync with live changes
-    const st = modelState(p); if (st !== "active") off++;
-    u.tag.className = "tag " + (st === "active" ? "ok" : st === "paused" ? "warn" : "bad");
-    u.tag.textContent = st === "active" ? "Active" : st === "paused" ? "Paused" : "No key";
-    u.pause.textContent = S.api[p + "Paused"] ? "Play this model" : "Pause this model";
-    u.save.disabled = u.locked; u.edit.disabled = !u.locked;
-    const dr = day ? S.api[p + "DayReq"] || 0 : 0, dt = day ? S.api[p + "DayTok"] || 0 : 0;
-    u.use.innerHTML = `Used today: <b>${nf(dr)}</b> requests, <b>${nf(dt)}</b> tokens<br>Used in total: <b>${nf(S.api[p + "Req"])}</b> requests, <b>${nf(S.api[p + "Tok"])}</b> tokens`;
+  const saved = S.api.geminiKey || "";
+  if (!u.init && S.loaded.api) {
+    u.init = true;
+    u.models.forEach((m, i) => { m.value = S.api[GEMINI.fields[i]] || ""; });
+    if (saved) { u.key.value = saved; u.key.disabled = true; u.models.forEach(m => m.disabled = true); u.locked = true; }
   }
-  const n = $("#bothOff"); if (n) n.style.display = off === 2 ? "block" : "none";
+  if (u.locked && u.key.value !== saved) u.key.value = saved; // keep in sync with live changes
+  const st = modelState("gemini");
+  u.tag.className = "tag " + (st === "active" ? "ok" : st === "paused" ? "warn" : "bad");
+  u.tag.textContent = st === "active" ? "Active" : st === "paused" ? "Paused" : "No key";
+  u.pause.textContent = S.api.geminiPaused ? "Play this model" : "Pause this model";
+  u.save.disabled = u.locked; u.edit.disabled = !u.locked;
+  const dr = day ? S.api.geminiDayReq || 0 : 0, dt = day ? S.api.geminiDayTok || 0 : 0;
+  u.use.innerHTML = `Used today: <b>${nf(dr)}</b> requests, <b>${nf(dt)}</b> tokens<br>Used in total: <b>${nf(S.api.geminiReq)}</b> requests, <b>${nf(S.api.geminiTok)}</b> tokens`;
+  const n = $("#bothOff"); if (n) n.style.display = st !== "active" ? "block" : "none";
 }
-async function saveApi(p) {
-  const u = apiUI[p], k = u.key.value.trim();
-  if (k.length < 8) { u.key.classList.remove("err"); void u.key.offsetWidth; u.key.classList.add("err"); return toast("Enter the " + u.name + " API key"); }
+async function saveApi() {
+  const u = apiUI.gemini, k = u.key.value.trim();
+  if (k.length < 8) { u.key.classList.remove("err"); void u.key.offsetWidth; u.key.classList.add("err"); return toast("Enter the Gemini API key"); }
   try {
-    await setDoc(doc(db, "settings", "api"), { [p + "Key"]: k, [p + "Model"]: u.model.value.trim() || u.defModel }, { merge: true });
-    u.model.value = u.model.value.trim() || u.defModel;
-    u.locked = true; u.key.disabled = true; u.model.disabled = true; u.key.type = "password"; paintApi(); toast(u.name + " saved. The app uses it now.");
+    const data = { geminiKey: k };
+    u.models.forEach((m, i) => { data[GEMINI.fields[i]] = m.value.trim() || GEMINI.defs[i]; });
+    await setDoc(doc(db, "settings", "api"), data, { merge: true });
+    u.models.forEach((m, i) => { m.value = data[GEMINI.fields[i]]; });
+    u.locked = true; u.key.disabled = true; u.models.forEach(m => m.disabled = true); u.key.type = "password"; paintApi(); toast("Gemini saved. The app uses it now.");
   } catch (e) { toast("Save failed: " + e.message); }
 }
 async function togglePause(p) {
-  try { await setDoc(doc(db, "settings", "api"), { [p + "Paused"]: !S.api[p + "Paused"] }, { merge: true }); toast(apiUI[p].name + (S.api[p + "Paused"] ? " resumed" : " paused")); }
+  try { await setDoc(doc(db, "settings", "api"), { [p + "Paused"]: !S.api[p + "Paused"] }, { merge: true }); toast("Gemini" + (S.api[p + "Paused"] ? " resumed" : " paused")); }
   catch (e) { toast("Failed: " + e.message); }
 }
 
@@ -428,8 +442,11 @@ async function lift() { try { await setDoc(doc(db, "settings", "app"), { restric
 function paintTraffic() {
   const n = $("#onlineN"); if (!n || !trafficNode.isConnected) return;
   const live = liveUsers().sort((a, b) => ms(a.onlineSince) - ms(b.onlineSince));
-  n.textContent = live.length;
-  const html = live.length ? live.map(u => `<div class="log" style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--text);font-weight:600">${esc(u.name || u.id)}</span><span>${dur((Date.now() - (ms(u.onlineSince) || Date.now())) / 1000)}</span></div>`).join("") : `<div class="empty">Nobody is online.</div>`;
+  const guests = liveGuests();
+  n.textContent = live.length + guests.length;
+  const rows = live.map(u => `<div class="log" style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--text);font-weight:600">${esc(u.name || u.id)}</span><span>${dur((Date.now() - (ms(u.onlineSince) || Date.now())) / 1000)}</span></div>`)
+    .concat(guests.map(() => `<div class="log" style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--text);font-weight:600">Guest</span><span>not logged in</span></div>`));
+  const html = rows.length ? rows.join("") : `<div class="empty">Nobody is online.</div>`;
   const l = $("#onList"); if (l.dataset.h !== html) { l.dataset.h = html; l.innerHTML = html; }
   const left = (S.app.restrictedUntil || 0) - Date.now(), on = left > 0;
   const tag = $("#resTag"); tag.textContent = on ? "Restricted" : "Open"; tag.className = "tag " + (on ? "bad" : "ok");
@@ -447,21 +464,21 @@ function buildCredits() {
   creditsNode.append(el("div", { class: "card bigcard" }, el("small", { style: "margin:0 0 10px" }, "Remaining credit"), el("div", { class: "big", id: "remN" }, "-"), el("small", { id: "remSub" }, ""), el("div", { class: "meter", id: "meter" }, el("i"))),
     el("div", { class: "card" }, el("div", { class: "hd" }, el("b", {}, "Today's credits")), el("p", { class: "lbl" }, "Choose or type an amount"), chips, el("div", { style: "height:8px" }), inp,
       el("div", { class: "row" }, el("button", { class: "btn primary", onclick: saveCredits }, "Save credit"), el("button", { class: "btn ghost", onclick: resetUsed }, "Reset used")),
-      el("div", { class: "use" }, "Costs: chat 1, image 8, video 20. When the used credit reaches the limit, the app goes under management (over use).")));
+      el("div", { class: "use" }, "Costs: chat 1, image 8, video 20. When the used credit reaches the limit, the app goes under management (over use). If no limit is set (or you save 0), the app has no daily limit.")));
 }
 function paintPick() { [...$("#cChips").children].forEach(c => c.classList.toggle("on", Number(c.textContent.replace(/,/g, "")) === pick)); }
 function paintCredits() {
   const r = $("#remN"); if (!r) return;
-  const lim = S.credits.limit, used = usedToday();
-  r.textContent = lim == null ? "Not set" : nf(Math.max(0, lim - used));
-  $("#remSub").textContent = lim == null ? "Users see under management until you save a credit." : `${nf(used)} used of ${nf(lim)} today`;
-  const m = $("#meter"), pct = lim ? Math.min(100, used / lim * 100) : 100;
-  m.firstChild.style.width = (100 - pct) + "%"; m.classList.toggle("low", lim != null && (lim - used) <= lim * 0.15);
+  const lim = S.credits.limit, used = usedToday(), has = !!lim;
+  r.textContent = has ? nf(Math.max(0, lim - used)) : "Unlimited";
+  $("#remSub").textContent = has ? `${nf(used)} used of ${nf(lim)} today` : `No daily limit is set. ${nf(used)} used today.`;
+  const m = $("#meter"), pct = has ? Math.min(100, used / lim * 100) : 0;
+  m.firstChild.style.width = (100 - pct) + "%"; m.classList.toggle("low", has && (lim - used) <= lim * 0.15);
 }
 async function saveCredits() {
   const v = Math.round(Number($("#cInput").value));
   if (!(v >= 0) || !$("#cInput").value) { $("#cInput").classList.remove("err"); void $("#cInput").offsetWidth; $("#cInput").classList.add("err"); return toast("Choose or type a credit amount"); }
-  try { await setDoc(doc(db, "settings", "credits"), { limit: v, day: today(), used: usedToday() }, { merge: true }); toast("Saved. " + nf(v) + " credits for today"); } catch (e) { toast("Failed: " + e.message); }
+  try { await setDoc(doc(db, "settings", "credits"), { limit: v, day: today(), used: usedToday() }, { merge: true }); toast(v ? "Saved. " + nf(v) + " credits for today" : "Saved. No daily limit"); } catch (e) { toast("Failed: " + e.message); }
 }
 async function resetUsed() { try { await setDoc(doc(db, "settings", "credits"), { used: 0, day: today() }, { merge: true }); toast("Used credit reset to 0"); } catch (e) { toast("Failed: " + e.message); } }
 
